@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 
-def main(prompt: str):
+def main(prompt: str, verbose: bool):
     load_dotenv()
     try:
         api_key = os.environ.get("OPENROUTER_API_KEY")
@@ -32,8 +32,10 @@ def main(prompt: str):
     if response.usage is None:
         raise RuntimeError("No response recieved.")
 
-    print(f"Prompt tokens: {response.usage.prompt_tokens}")
-    print(f"Response tokens: {response.usage.completion_tokens}")
+    if verbose:
+        print(f"User prompt: {prompt}")
+        print(f"Prompt tokens: {response.usage.prompt_tokens}")
+        print(f"Response tokens: {response.usage.completion_tokens}")
 
     print(response.choices[0].message.content)
 
@@ -41,6 +43,8 @@ def main(prompt: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Chatbot")
     parser.add_argument("user_prompt", type=str, help="User prompt")
+    parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
+
     args = parser.parse_args()
 
-    main(args.user_prompt)
+    main(args.user_prompt, args.verbose)
