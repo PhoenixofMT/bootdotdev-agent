@@ -1,0 +1,46 @@
+import argparse
+import os
+
+from dotenv import load_dotenv
+from openai import OpenAI
+
+
+def main(prompt: str):
+    load_dotenv()
+    try:
+        api_key = os.environ.get("OPENROUTER_API_KEY")
+    except Exception as e:
+        print("Failed to load api key.", e)
+
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=api_key,
+    )
+
+    messages=[
+        {
+            "role": "user",
+            "content": prompt,
+        }
+    ]
+
+    response = client.chat.completions.create(
+        model="openrouter/free",
+        messages=messages,
+    )
+
+    if response.usage is None:
+        raise RuntimeError("No response recieved.")
+
+    print(f"Prompt tokens: {response.usage.prompt_tokens}")
+    print(f"Response tokens: {response.usage.completion_tokens}")
+
+    print(response.choices[0].message.content)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Chatbot")
+    parser.add_argument("user_prompt", type=str, help="User prompt")
+    args = parser.parse_args()
+
+    main(args.user_prompt)
