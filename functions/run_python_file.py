@@ -4,6 +4,30 @@ from subprocess import run as sprun
 
 from constants import TIMEOUT
 
+schema_run_python_file = {
+    "type": "function",
+    "function": {
+        "name": "run_python_file",
+        "description": "Execute Python files with optional arguments in a specified path relative to the working directory",
+        "parameters": {
+            "type": "object",
+            "required": [
+                "file_path",
+            ],
+            "properties": {
+                "file_path": {
+                    "type": "string",
+                    "description": "Path of Python script to execute, relative to the working directory",
+                },
+                "args": {
+                    "type": "array",
+                    "items": "string",
+                    "description": "Arguments passed to the Python script."
+                }
+            },
+        },
+    },
+}
 
 def run_python_file(
     working_directory: str, file_path: str, args: list[str] | None = None
