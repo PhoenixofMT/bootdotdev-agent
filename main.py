@@ -1,11 +1,16 @@
 import argparse
 import json
 import os
+import sys
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import (
+    OpenAI,
+    RateLimitError
+)
 
 from call_function import available_functions, call_function
+from constants import MAX_LOOPS
 from prompts import system_prompt
 
 
@@ -26,38 +31,52 @@ def main(prompt: str, verbose: bool) -> None:
         {"role": "user", "content": prompt,},
     ]
 
-    response = client.chat.completions.create(
-        model="openrouter/free",
-        messages=messages,
-        tools=available_functions,
-    )
+    for _ in range(MAX_LOOPS):
+        try:
+            response = client.chat.completions.create(
+                model="openrouter/free",
+                messages=messages,
+                tools=available_functions,
+            )
+        except RateLimitError as e:
+            print(e.body.get("message", str(e)))
+            sys.exit(e.code)
 
-    if response.usage is None:
-        raise RuntimeError("No response recieved.")
+        if response.usage is None:
+            raise RuntimeError("No response recieved.")
 
-    if verbose:
-        print(f"User prompt: {prompt}")
-        print(f"Prompt tokens: {response.usage.prompt_tokens}")
-        print(f"Response tokens: {response.usage.completion_tokens}")
+        if verbose:
+            print(f"User prompt: {prompt}")
+            print(f"Prompt tokens: {response.usage.prompt_tokens}")
+            print(f"Response tokens: {response.usage.completion_tokens}")
 
-    message = response.choices[0].message
+        message = response.choices[0].message
+        messages.append(message)
 
-    if (not message.tool_calls or
-        message.tool_calls is None
-    ):
-        print(response.choices[0].message.content)
-    else:
-        for tool_call in message.tool_calls:
-            function_name = tool_call.function.name
-            function_args = json.loads(tool_call.function.arguments or "{}")
-            print(f"Calling function: {function_name}({function_args})")
-            result_message = call_function(tool_call, verbose)
+        if (not message.tool_calls or
+            message.tool_calls is None
+        ):
+            print(response.choices[0].message.content)
+            return
+        else:
+            for tool_call in message.tool_calls:
+                function_name = tool_call.function.name
+                function_args = json.loads(tool_call.function.arguments or "{}")
+                # print(f"Calling function: {function_name}({function_args})")
+                result_message = call_function(tool_call, verbose)
 
-            if not result_message["content"]:
-                raise RuntimeError(f"No content returned for {function_name}")
+                if not result_message["content"]:
+                    raise RuntimeError(f"No content returned for {function_name}")
 
-            if verbose:
-                print(f"-> {result_message['content']}")
+                if verbose:
+                    print(f"-> {result_message['content']}")
+
+                messages.append(result_message)
+            # end for tool_call...
+        # end if (not message.tool_calls ...
+    # end agent loop
+    print(f"Failed to complete task in {MAX_LOOPS} loops.")
+    sys.exit(1)
 
 
 if __name__ == "__main__":
