@@ -4,6 +4,8 @@ import os
 from dotenv import load_dotenv
 from openai import OpenAI
 
+from prompts import system_prompt
+
 
 def main(prompt: str, verbose: bool) -> None:
     load_dotenv()
@@ -18,10 +20,8 @@ def main(prompt: str, verbose: bool) -> None:
     )
 
     messages=[
-        {
-            "role": "user",
-            "content": prompt,
-        }
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": prompt,},
     ]
 
     response = client.chat.completions.create(
